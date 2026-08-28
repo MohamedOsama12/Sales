@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام معالجة وترتيب مبيعات الفروع</title>
+    <style>
+        body {
+            font-family: Tahoma, sans-serif;
+            background-color: #f4f7f6;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+        .container {
+            max-width: 850px;
+            margin: auto;
+            background: white;
+            padding: 25px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h2 {
+            color: #075e54;
+            margin-top: 0;
+        }
+        textarea {
+            width: 100%;
+            height: 200px;
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            resize: vertical;
+            box-sizing: border-box;
+            font-size: 14px;
+        }
+        .btn-group {
+            margin-top: 12px;
+            margin-bottom: 20px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        button.main-btn {
+            background: #25D366;
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            font-size: 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        button.main-btn:hover {
+            background: #1ebe5d;
+        }
+        button.copy-all-btn {
+            background: #128c7e;
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            font-size: 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        button.copy-all-btn:hover {
+            background: #0e7065;
+        }
+        .copy-btn {
+            background: #075e54;
+            color: white;
+            border: none;
+            padding: 6px 15px;
+            font-size: 13px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-bottom: 15px;
+        }
+        .copy-btn:hover {
+            background: #0b675e;
+        }
+        .result-card {
+            background: #f9f9f9;
+            padding: 10px 15px;
+            margin-bottom: 5px;
+            white-space: pre-line;
+            font-family: monospace;
+            font-size: 13px;
+            line-height: 1.4;
+            border-right: 4px solid #25D366;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            margin-bottom: 25px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: right;
+        }
+        th {
+            background-color: #075e54;
+            color: white;
+        }
+        tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        .result-box {
+            background: #e8f5e9;
+            padding: 15px;
+            margin-top: 20px;
+            font-weight: bold;
+            font-size: 18px;
+            color: #2e7d32;
+            border-radius: 4px;
+            font-family: monospace;
+            text-align: center;
+            border: 1px dashed #2e7d32;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>📊 نظام ترتيب ومعالجة مبيعات الفروع</h2>
+    <p>الصق تقارير الواتساب أدناه لإزالة بيانات التاريخ والوقت، وترتيب الفروع تلقائياً:</p>
+    
+    <textarea id="whatsappText" placeholder="الصق رسائل الواتساب هنا..."></textarea>
+    
+    <div class="btn-group">
+        <button class="main-btn" onclick="processData()">معالجة وترتيب البيانات</button>
+        <button class="copy-all-btn" onclick="copyAllReports()">📋 انسخ كل التقارير للواتس</button>
+    </div>
+    
+    <div id="output"></div>
+</div>
+
+<script>
+let globalParsedData = [];
+
+function processData() {
+    const text = document.getElementById('whatsappText').value;
+    if (!text.trim()) {
+        alert('الرجاء لصق رسائل الواتساب في الحقل أولاً.');
+        return;
+    }
+
+    const blocks = text.split(/\[\d{1,2}\/\d{1,2},\s+\d{1,2}:\d{2}(?:\s+[AP]M)?\]/i);
+    globalParsedData = [];
+
+    blocks.forEach(block => {
+        let cleanBlock = block.trim();
+        if (!cleanBlock) return;
+
+        cleanBlock = cleanBlock.replace(/^[^:]+:\s*/, '');
+        cleanBlock = cleanBlock.replace(/^\+?[0-9\s\-]+:\s*/, '');
+
+        let lines = cleanBlock.split('\n').map(l => l.trim()).filter(l => l);
+        if (lines.length === 0) return;
+
+        let storeName = "غير معروف";
+        let storeLineIndex = -1;
+        lines.forEach((l, idx) => {
+            if (l.toLowerCase().includes('store')) {
+                storeLineIndex = idx;
+                let match = l.match(/(?:Store\s*[:/\.]+\s*\*?([^\n\r/]+))/i);
+                if (match) {
+                    storeName = match[1].trim().replace(/\*/g, '');
+                } else {
+                    let parts = l.split(/[:/\-]/);
+                    if (parts.length > 1) {
+                        storeName = parts[1].trim().replace(/\*/g, '');
+                    }
+                }
+            }
+        });
+
+        if (storeLineIndex === -1 && lines.length > 0) {
+            storeLineIndex = 0;
+            let firstPart = lines[0].split(/[:/\-]/)[0].trim();
+            firstPart = firstPart.replace(/^[🥇🥈🥉]\s*/, '').replace(/^Store\s*[\/:]*\s*/i, '');
+            if (firstPart) {
+                storeName = firstPart.replace(/\*/g, '');
+            }
+        }
+
+        // إزالة أي أرقام أو رموز مبيعات تظهر في نهاية اسم الفرع نهائياً
+        storeName = storeName.replace(/\s+\d+[\d,\/\-\s]*$/, '').trim();
+
+        let salesVal = 0;
+        let customerVal = 0;
+        let salesLineIndex = -1;
+
+        lines.forEach((l, idx) => {
+            let pairMatch = l.match(/([0-9,]+)\s*[\/:]+\s*([0-9,]+)/);
+            if (pairMatch && salesLineIndex === -1) {
+                salesVal = parseFloat(pairMatch[1].replace(/,/g, ''));
+                customerVal = parseFloat(pairMatch[2].replace(/,/g, ''));
+                salesLineIndex = idx;
+            } else if (l.toLowerCase().includes('sales:') && salesLineIndex === -1) {
+                let salesMatch = l.match(/(-?[0-9,]+)/);
+                if (salesMatch) salesVal = Math.abs(parseFloat(salesMatch[1].replace(/,/g, '')));
+                salesLineIndex = idx;
+            }
+        });
+
+        let bodyLines = [];
+        lines.forEach((l, idx) => {
+            if (idx !== storeLineIndex && idx !== salesLineIndex) {
+                let modifiedLine = l.replace(/avr/gi, 'Avg');
+                bodyLines.push(modifiedLine);
+            }
+        });
+
+        let formattedBlock = `Store / ${storeName}\nSales: ${salesVal}/${customerVal}`;
+        if (bodyLines.length > 0) {
+            formattedBlock += '\n' + bodyLines.join('\n');
+        }
+
+        globalParsedData.push({
+            store: storeName,
+            sales: salesVal,
+            customers: customerVal,
+            content: formattedBlock
+        });
+    });
+
+    globalParsedData.sort((a, b) => b.sales - a.sales);
+
+    let totalSales = globalParsedData.reduce((sum, item) => sum + item.sales, 0);
+    let totalCustomers = globalParsedData.reduce((sum, item) => sum + item.customers, 0);
+    
+    let count = globalParsedData.length > 0 ? globalParsedData.length : 1;
+    let finalSales = (totalSales / count).toFixed(0);
+    let finalCustomers = (totalCustomers / count).toFixed(0);
+
+    let outputHTML = '<h3>📋 جدول ترتيب الفروع حسب المبيعات:</h3>';
+    outputHTML += '<table><tr><th>اسم الفرع</th><th>المبيعات</th><th>عدد العملاء</th></tr>';
+    
+    globalParsedData.forEach((item) => {
+        outputHTML += `<tr><td>${item.store}</td><td>${item.sales}</td><td>${item.customers}</td></tr>`;
+    });
+    outputHTML += '</table>';
+
+    outputHTML += '<h3>📝 التقارير:</h3>';
+    let medals = ['🥇', '🥈', '🥉'];
+    globalParsedData.forEach((item, index) => {
+        let displayContent = item.content;
+        let lines = displayContent.split('\n');
+        lines[0] = lines[0].replace(/^[🥇🥈🥉]\s*/, '');
+        if (index < 3) {
+            lines[0] = medals[index] + ' ' + lines[0];
+        }
+        displayContent = lines.join('\n');
+
+        outputHTML += `<div class="result-card">${displayContent}</div>`;
+        outputHTML += `<button class="copy-btn" onclick="copySingleReport(${index})">📋 انسخ التقرير</button><br>`;
+    });
+
+    outputHTML += `<div class="result-box">AVG: ${finalSales}/${finalCustomers}</div>`;
+
+    document.getElementById('output').innerHTML = outputHTML;
+}
+
+function copyTextToClipboard(text, successMsg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+            alert(successMsg);
+        }).catch(() => {
+            fallbackCopy(text, successMsg);
+        });
+    } else {
+        fallbackCopy(text, successMsg);
+    }
+}
+
+function fallbackCopy(text, successMsg) {
+    const textArea = document.createElement("textarea");
+    textArea.value = text;
+    textArea.style.position = "fixed";
+    textArea.style.top = "0";
+    textArea.style.left = "0";
+    textArea.style.opacity = "0";
+    document.body.appendChild(textArea);
+    textArea.focus();
+    textArea.setSelectionRange(0, 99999);
+    try {
+        const successful = document.execCommand('copy');
+        if (successful) {
+            alert(successMsg);
+        } else {
+            alert('تعذر النسخ تلقائياً، يرجى النسخ يدوياً.');
+        }
+    } catch (err) {
+        alert('تعذر النسخ تلقائياً، يرجى النسخ يدوياً.');
+    }
+    document.body.removeChild(textArea);
+}
+
+function copySingleReport(index) {
+    let item = globalParsedData[index];
+    let blockText = item.content;
+    let lines = blockText.split('\n');
+    lines[0] = lines[0].replace(/^[🥇🥈🥉]\s*/, '');
+    let medals = ['🥇', '🥈', '🥉'];
+    if (index < 3) {
+        lines[0] = medals[index] + ' ' + lines[0];
+    }
+    blockText = lines.join('\n');
+
+    copyTextToClipboard(blockText, 'تم نسخ التقرير للواتس بنجاح!');
+}
+
+function copyAllReports() {
+    if (globalParsedData.length === 0) {
+        alert('الرجاء معالجة البيانات أولاً.');
+        return;
+    }
+
+    let medals = ['🥇', '🥈', '🥉'];
+    let formattedBlocks = globalParsedData.map((item, index) => {
+        let blockText = item.content;
+        let lines = blockText.split('\n');
+        lines[0] = lines[0].replace(/^[🥇🥈🥉]\s*/, '');
+        if (index < 3) {
+            lines[0] = medals[index] + ' ' + lines[0];
+        }
+        return lines.join('\n');
+    });
+
+    let allText = formattedBlocks.join('\n━━━━━━━━━━━━━━\n');
+    
+    let totalSales = globalParsedData.reduce((sum, item) => sum + item.sales, 0);
+    let totalCustomers = globalParsedData.reduce((sum, item) => sum + item.customers, 0);
+    
+    let count = globalParsedData.length > 0 ? globalParsedData.length : 1;
+    let finalSales = (totalSales / count).toFixed(0);
+    let finalCustomers = (totalCustomers / count).toFixed(0);
+
+    allText += `\n━━━━━━━━━━━━━━\nAVG: ${finalSales}/${finalCustomers}`;
+
+    copyTextToClipboard(allText, 'تم نسخ جميع التقارير جاهزة للواتس!');
+}
+</script>
+
+</body>
+</html>
